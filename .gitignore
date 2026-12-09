@@ -1,0 +1,35 @@
+# IDE / éditeurs
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.fleet/
+*.swp
+
+# Système
+.DS_Store
+Thumbs.db
+
+# Dépendances
+node_modules/
+
+# Nuxt / Nitro / Vite (build & cache)
+.output/
+.nuxt/
+.nitro/
+.data/
+.cache/
+.vite/
+dist/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Variables d'environnement
+.env
+.env.*
+!.env.example

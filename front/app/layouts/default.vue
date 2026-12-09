@@ -1,15 +1,9 @@
-<script setup lang="ts">
-
-</script>
-
 <template>
-	<Header />
-
-	<main class="px-50 pt-20">
-		<slot />
-	</main>
+	<div class="flex min-h-screen flex-col">
+		<Header />
+		<main class="flex-1">
+			<slot />
+		</main>
+		<Footer />
+	</div>
 </template>
-
-<style scoped>
-
-</style>
