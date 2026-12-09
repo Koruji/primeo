@@ -9,6 +9,7 @@ const MESSAGES: Record<ApiErrorCode, string> = {
 	forbidden: 'Vous n’avez pas accès à cette ressource.',
 	not_found: 'Ressource introuvable.',
 	conflict: 'Un compte existe déjà avec cet e-mail.',
+	too_many_requests: 'Trop de demandes en peu de temps. Patientez une minute, puis réessayez.',
 	network: 'Impossible de joindre le serveur. Réessayez dans un instant.',
 	unknown: 'Une erreur est survenue. Réessayez dans un instant.',
 }
@@ -21,6 +22,11 @@ const FIELD_MESSAGES: Record<string, string> = {
 	lastName: 'Nom invalide.',
 	phone: 'Numéro de téléphone invalide.',
 	gdprAccepted: 'Vous devez accepter les CGU pour continuer.',
+	// Simulator
+	department: 'Choisissez un département de France métropolitaine.',
+	roofAreaM2: 'Indiquez une surface entre 10 et 20 000 m².',
+	heatedAreaM2: 'Indiquez une surface entre 10 et 50 000 m², ou laissez vide.',
+	annualConsumptionKwh: 'Indiquez une consommation entre 1 000 et 10 000 000 kWh, ou laissez vide.',
 }
 
 const CODE_BY_STATUS: Record<number, ApiErrorCode> = {
@@ -29,6 +35,7 @@ const CODE_BY_STATUS: Record<number, ApiErrorCode> = {
 	403: 'forbidden',
 	404: 'not_found',
 	409: 'conflict',
+	429: 'too_many_requests',
 }
 
 /**

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
 	label: string
-	type?: 'select' | 'text' | 'email' | 'tel' | 'password' | 'textarea'
-	options?: string[]
+	type?: 'select' | 'text' | 'email' | 'tel' | 'password' | 'textarea' | 'number'
+	/** Plain strings (value = label) or { value, label } pairs */
+	options?: (string | { value: string, label: string })[]
 	placeholder?: string
 	required?: boolean
 	autocomplete?: string
@@ -11,6 +12,12 @@ const props = withDefaults(defineProps<{
 	/** Help text shown below the field (hidden when there is an error) */
 	hint?: string
 	minlength?: number
+	/** Number fields: bounds and step */
+	min?: number
+	max?: number
+	step?: number | 'any'
+	/** Unit shown inside the field, on the right (e.g. m², kWh) */
+	suffix?: string
 }>(), { type: 'text', options: () => [], required: false })
 
 const model = defineModel<string>({ default: '' })
@@ -20,8 +27,10 @@ const passwordVisible = ref(false)
 
 const inputType = computed(() => {
 	if (props.type === 'password') return passwordVisible.value ? 'text' : 'password'
-	return props.type === 'email' || props.type === 'tel' ? props.type : 'text'
+	return props.type === 'email' || props.type === 'tel' || props.type === 'number' ? props.type : 'text'
 })
+
+const normalizedOptions = computed(() => props.options.map(o => typeof o === 'string' ? { value: o, label: o } : o))
 
 const fieldClass = computed(() => [
 	'w-full rounded-field border bg-base-100 px-3.5 body text-base-content placeholder:text-ink-soft/70 outline-none transition focus:ring-2',
@@ -42,7 +51,7 @@ const sharedAttrs = computed(() => ({
 
 		<div v-if="props.type === 'select'" class="relative">
 			<select v-model="model" v-bind="sharedAttrs" :class="[fieldClass, 'h-[50px] appearance-none pr-10']">
-				<option v-for="option in options" :key="option" :value="option">{{ option }}</option>
+				<option v-for="option in normalizedOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
 			</select>
 			<img src="/img/chevron.svg" width="16" height="16" alt="" class="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2" />
 		</div>
@@ -57,8 +66,14 @@ const sharedAttrs = computed(() => ({
 			<input
 				v-model="model" v-bind="sharedAttrs"
 				:type="inputType" :placeholder="placeholder" :autocomplete="autocomplete" :minlength="minlength"
-				:class="[fieldClass, 'h-[50px]', props.type === 'password' && 'pr-12']"
+				:min="min" :max="max" :step="step" :inputmode="props.type === 'number' ? 'decimal' : undefined"
+				:class="[
+					fieldClass, 'h-[50px]', props.type === 'password' && 'pr-12', suffix && 'pr-16',
+					// Hide the browser's number spinners: they overlap the unit and are useless for areas in m²
+					props.type === 'number' && '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
+				]"
 			/>
+			<span v-if="suffix" class="body-sm pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-ink-soft" aria-hidden="true">{{ suffix }}</span>
 			<button
 				v-if="props.type === 'password'"
 				type="button"
