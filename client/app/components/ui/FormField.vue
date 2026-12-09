@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const props = withDefaults(defineProps<{
 	label: string
-	type?: 'select' | 'text' | 'email' | 'password' | 'textarea'
+	type?: 'select' | 'text' | 'email' | 'tel' | 'password' | 'textarea'
 	options?: string[]
 	placeholder?: string
 	required?: boolean
@@ -20,7 +20,7 @@ const passwordVisible = ref(false)
 
 const inputType = computed(() => {
 	if (props.type === 'password') return passwordVisible.value ? 'text' : 'password'
-	return props.type === 'email' ? 'email' : 'text'
+	return props.type === 'email' || props.type === 'tel' ? props.type : 'text'
 })
 
 const fieldClass = computed(() => [

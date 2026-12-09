@@ -58,7 +58,7 @@ const plans = [
 
 			<div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 				<p class="body-sm text-ink-soft">Paiement sécurisé par Stripe · Rapport remboursé sous 14 jours s’il n’a pas été téléchargé.</p>
-				<UiButton to="/register?profile=installer" variant="link" arrow>Vous êtes installateur ? Voir les formules partenaires</UiButton>
+				<UiButton to="/register?role=RENOVATION_PRO" variant="link" arrow>Vous êtes installateur ? Voir les formules partenaires</UiButton>
 			</div>
 		</div>
 	</section>

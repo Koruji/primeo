@@ -11,9 +11,9 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   runtimeConfig: {
     public: {
-      // Mocked auth until the back end is ready (see app/utils/authApi.ts)
-      authMock: true,
-      apiBase: 'http://localhost:8080/api',
+      // API base URL (contract: ../openapi.yaml). Defaults to the Prism mock;
+      // set NUXT_PUBLIC_API_BASE=http://localhost:8080/api for the Spring Boot back end.
+      apiBase: 'http://localhost:4010',
     },
   },
 })
