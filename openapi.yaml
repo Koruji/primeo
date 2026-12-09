@@ -17,6 +17,11 @@ tags:
     description: Registration, login and session
   - name: Users
     description: User management (admin)
+  - name: Simulations
+    description: |
+      Aid and savings estimate for a merchant's premises.
+      The calculation runs on the server only, with the rate table in effect;
+      each simulation keeps the id of the rate table and the engine version it used.
 
 paths:
   /auth/register:
@@ -221,6 +226,166 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /simulations:
+    post:
+      tags: [Simulations]
+      operationId: createSimulation
+      summary: Run and save a simulation
+      description: |
+        Open to everyone (no account needed). The server validates the input, loads the
+        rate table in effect, computes the result, saves it and returns it.
+        - Logged in (bearer token): the simulation is attached to the user.
+        - Anonymous: the response contains a `claimToken`, used to attach the
+          simulation to an account later (`POST /simulations/{simulationId}/claim`).
+        The internal lead score is never returned.
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulationRequest'
+            examples:
+              case1:
+                $ref: '#/components/examples/SimulationRequestCase1'
+              case2:
+                $ref: '#/components/examples/SimulationRequestCase2'
+              case3:
+                $ref: '#/components/examples/SimulationRequestCase3'
+      responses:
+        '201':
+          description: Simulation computed and saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Simulation'
+              examples:
+                case1:
+                  $ref: '#/components/examples/SimulationCase1'
+                case2:
+                  $ref: '#/components/examples/SimulationCase2'
+                case3:
+                  $ref: '#/components/examples/SimulationCase3'
+        '400':
+          description: Invalid data (out-of-range value, unknown department…)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                default:
+                  $ref: '#/components/examples/ErrorSimulationValidation'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      tags: [Simulations]
+      operationId: listMySimulations
+      summary: List the logged-in user's simulations
+      description: Most recent first. An `ADMIN` gets every simulation.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Page of simulations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulationPage'
+              examples:
+                page:
+                  $ref: '#/components/examples/SimulationPageExample'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /simulations/{simulationId}:
+    parameters:
+      - $ref: '#/components/parameters/SimulationId'
+    get:
+      tags: [Simulations]
+      operationId: getSimulation
+      summary: Get one simulation
+      description: Owner or `ADMIN` only.
+      responses:
+        '200':
+          description: Simulation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Simulation'
+              examples:
+                case2:
+                  $ref: '#/components/examples/SimulationCase2Owned'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/SimulationNotFound'
+    delete:
+      tags: [Simulations]
+      operationId: deleteSimulation
+      summary: Delete one of my simulations
+      description: Owner or `ADMIN` only.
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/SimulationNotFound'
+
+  /simulations/{simulationId}/claim:
+    parameters:
+      - $ref: '#/components/parameters/SimulationId'
+    post:
+      tags: [Simulations]
+      operationId: claimSimulation
+      summary: Attach an anonymous simulation to my account
+      description: |
+        Called right after login or registration, with the `claimToken` received
+        when the simulation was created. The token is single-use.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimSimulationRequest'
+            examples:
+              claim:
+                $ref: '#/components/examples/ClaimSimulationRequestExample'
+      responses:
+        '200':
+          description: Simulation attached to the user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Simulation'
+              examples:
+                case2:
+                  $ref: '#/components/examples/SimulationCase2Owned'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SimulationNotFound'
+        '409':
+          $ref: '#/components/responses/SimulationAlreadyClaimed'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -228,7 +393,279 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
+  parameters:
+    SimulationId:
+      name: simulationId
+      in: path
+      required: true
+      example: 1203
+      schema:
+        type: integer
+        format: int64
+
   examples:
+    # Reference cases from the founder's brief (rate table 2026-06-05).
+    # The back end must reproduce these values exactly in its automated tests.
+    SimulationRequestCase1:
+      summary: Case 1 — bakery, Hérault (H3), owner
+      value:
+        department: '34'
+        businessType: BAKERY
+        buildingType: COMMERCIAL
+        roofAreaM2: 180
+        heatedAreaM2: 140
+        annualConsumptionKwh: 42000
+        heatingEnergy: ELECTRICITY
+        hotWaterIncluded: true
+        occupancyStatus: OWNER
+    SimulationRequestCase2:
+      summary: Case 2 — office, Moselle (H1), tenant
+      value:
+        department: '57'
+        businessType: OFFICE_SERVICES
+        buildingType: TERTIARY
+        roofAreaM2: 400
+        heatedAreaM2: 300
+        annualConsumptionKwh: 60000
+        heatingEnergy: GAS
+        hotWaterIncluded: false
+        occupancyStatus: TENANT
+    SimulationRequestCase3:
+      summary: Case 3 — food store, Rhône (H2), owner
+      value:
+        department: '69'
+        businessType: FOOD_STORE
+        buildingType: COMMERCIAL
+        roofAreaM2: 1500
+        heatedAreaM2: 1200
+        annualConsumptionKwh: 250000
+        heatingEnergy: GAS
+        hotWaterIncluded: true
+        occupancyStatus: OWNER
+    SimulationCase1:
+      summary: Case 1 — anonymous simulation
+      value:
+        id: 1201
+        userId: null
+        claimToken: 3f6c2a9e-8d41-4b7a-9c55-0e2d7f1a6b38
+        createdAt: '2026-12-09T10:15:00Z'
+        input:
+          department: '34'
+          businessType: BAKERY
+          buildingType: COMMERCIAL
+          roofAreaM2: 180
+          heatedAreaM2: 140
+          annualConsumptionKwh: 42000
+          heatingEnergy: ELECTRICITY
+          hotWaterIncluded: true
+          occupancyStatus: OWNER
+        climateZone: H3
+        cee:
+          eligible: true
+          operationCode: BAT-TH-116
+          kwhCumac: 12600
+          premiumEur: 90.72
+        solar:
+          peakPowerKwc: 19.4
+          annualProductionKwh: 26190
+          selfConsumptionRate: 0.7
+          installationCostEur: 31428
+          selfConsumptionBonusEur: 0
+          annualSavingsEur: 4670
+          paybackYears: 6.7
+          co2AvoidedKg25Years: 39285
+        tertiaryDecree:
+          status: NOT_SUBJECT
+        rateTable:
+          id: 3
+          code: '2026-06-05'
+          effectiveDate: '2026-06-05'
+        engineVersion: 1.0.0
+    SimulationCase2:
+      summary: Case 2 — anonymous simulation
+      value:
+        id: 1202
+        userId: null
+        claimToken: 9b1e7d34-2c6f-4e8a-a1d0-5f3b8c2e7a91
+        createdAt: '2026-12-09T10:20:00Z'
+        input:
+          department: '57'
+          businessType: OFFICE_SERVICES
+          buildingType: TERTIARY
+          roofAreaM2: 400
+          heatedAreaM2: 300
+          annualConsumptionKwh: 60000
+          heatingEnergy: GAS
+          hotWaterIncluded: false
+          occupancyStatus: TENANT
+        climateZone: H1
+        cee:
+          eligible: true
+          operationCode: BAT-TH-116
+          kwhCumac: 105600
+          premiumEur: 760.32
+        solar:
+          peakPowerKwc: 43.1
+          annualProductionKwh: 40945
+          selfConsumptionRate: 0.7
+          installationCostEur: 63616
+          selfConsumptionBonusEur: 0
+          annualSavingsEur: 7300
+          paybackYears: 8.7
+          co2AvoidedKg25Years: 61418
+        tertiaryDecree:
+          status: NOT_SUBJECT
+        rateTable:
+          id: 3
+          code: '2026-06-05'
+          effectiveDate: '2026-06-05'
+        engineVersion: 1.0.0
+    SimulationCase2Owned:
+      summary: Case 2 — attached to user 42
+      value:
+        id: 1202
+        userId: 42
+        claimToken: null
+        createdAt: '2026-12-09T10:20:00Z'
+        input:
+          department: '57'
+          businessType: OFFICE_SERVICES
+          buildingType: TERTIARY
+          roofAreaM2: 400
+          heatedAreaM2: 300
+          annualConsumptionKwh: 60000
+          heatingEnergy: GAS
+          hotWaterIncluded: false
+          occupancyStatus: TENANT
+        climateZone: H1
+        cee:
+          eligible: true
+          operationCode: BAT-TH-116
+          kwhCumac: 105600
+          premiumEur: 760.32
+        solar:
+          peakPowerKwc: 43.1
+          annualProductionKwh: 40945
+          selfConsumptionRate: 0.7
+          installationCostEur: 63616
+          selfConsumptionBonusEur: 0
+          annualSavingsEur: 7300
+          paybackYears: 8.7
+          co2AvoidedKg25Years: 61418
+        tertiaryDecree:
+          status: NOT_SUBJECT
+        rateTable:
+          id: 3
+          code: '2026-06-05'
+          effectiveDate: '2026-06-05'
+        engineVersion: 1.0.0
+    SimulationCase3:
+      summary: Case 3 — anonymous simulation
+      value:
+        id: 1203
+        userId: null
+        claimToken: c47a0e15-6b9d-4f23-8e7c-2a1d9b5f3e60
+        createdAt: '2026-12-09T10:25:00Z'
+        input:
+          department: '69'
+          businessType: FOOD_STORE
+          buildingType: COMMERCIAL
+          roofAreaM2: 1500
+          heatedAreaM2: 1200
+          annualConsumptionKwh: 250000
+          heatingEnergy: GAS
+          hotWaterIncluded: true
+          occupancyStatus: OWNER
+        climateZone: H2
+        cee:
+          eligible: true
+          operationCode: BAT-TH-116
+          kwhCumac: 388800
+          premiumEur: 2799.36
+        solar:
+          peakPowerKwc: 161.5
+          annualProductionKwh: 177650
+          selfConsumptionRate: 0.7
+          installationCostEur: 238374
+          selfConsumptionBonusEur: 0
+          annualSavingsEur: 31675
+          paybackYears: 7.5
+          co2AvoidedKg25Years: 266475
+        tertiaryDecree:
+          status: SUBJECT
+        rateTable:
+          id: 3
+          code: '2026-06-05'
+          effectiveDate: '2026-06-05'
+        engineVersion: 1.0.0
+    SimulationPageExample:
+      value:
+        content:
+          - id: 1202
+            userId: 42
+            claimToken: null
+            createdAt: '2026-12-09T10:20:00Z'
+            input:
+              department: '57'
+              businessType: OFFICE_SERVICES
+              buildingType: TERTIARY
+              roofAreaM2: 400
+              heatedAreaM2: 300
+              annualConsumptionKwh: 60000
+              heatingEnergy: GAS
+              hotWaterIncluded: false
+              occupancyStatus: TENANT
+            climateZone: H1
+            cee:
+              eligible: true
+              operationCode: BAT-TH-116
+              kwhCumac: 105600
+              premiumEur: 760.32
+            solar:
+              peakPowerKwc: 43.1
+              annualProductionKwh: 40945
+              selfConsumptionRate: 0.7
+              installationCostEur: 63616
+              selfConsumptionBonusEur: 0
+              annualSavingsEur: 7300
+              paybackYears: 8.7
+              co2AvoidedKg25Years: 61418
+            tertiaryDecree:
+              status: NOT_SUBJECT
+            rateTable:
+              id: 3
+              code: '2026-06-05'
+              effectiveDate: '2026-06-05'
+            engineVersion: 1.0.0
+        page: 0
+        size: 20
+        totalElements: 1
+        totalPages: 1
+    ClaimSimulationRequestExample:
+      value:
+        claimToken: 9b1e7d34-2c6f-4e8a-a1d0-5f3b8c2e7a91
+    ErrorSimulationValidation:
+      value:
+        status: 400
+        message: Validation failed
+        errors:
+          - field: roofAreaM2
+            message: must be between 10 and 20000
+          - field: department
+            message: unknown department
+    ErrorTooManyRequests:
+      value:
+        status: 429
+        message: Too many requests, retry later
+    ErrorSimulationNotFound:
+      value:
+        status: 404
+        message: Simulation not found
+    ErrorSimulationAlreadyClaimed:
+      value:
+        status: 409
+        message: Simulation already attached to an account
+
     RegisterMerchantRequest:
       summary: Merchant registration
       value:
@@ -451,6 +888,38 @@ components:
           examples:
             default:
               $ref: '#/components/examples/ErrorInvalidRefreshToken'
+    TooManyRequests:
+      description: Rate limit reached
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            default:
+              $ref: '#/components/examples/ErrorTooManyRequests'
+    SimulationNotFound:
+      description: Simulation not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            default:
+              $ref: '#/components/examples/ErrorSimulationNotFound'
+    SimulationAlreadyClaimed:
+      description: Simulation already attached to an account, or token already used
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            default:
+              $ref: '#/components/examples/ErrorSimulationAlreadyClaimed'
 
   schemas:
     Role:
@@ -695,6 +1164,228 @@ components:
           format: int64
         totalPages:
           type: integer
+
+    BusinessType:
+      type: string
+      description: Type of business. The back end maps it to a CEE activity sector.
+      enum:
+        - BAKERY
+        - RESTAURANT
+        - FOOD_STORE
+        - RETAIL
+        - PHARMACY
+        - GARAGE
+        - OFFICE_SERVICES
+        - HOTEL
+        - GYM
+        - OTHER
+
+    BuildingType:
+      type: string
+      description: |
+        CEE BAT-TH-116 only applies to `COMMERCIAL`, `TERTIARY` and `MIXED` buildings.
+      enum: [COMMERCIAL, TERTIARY, MIXED, OTHER]
+
+    HeatingEnergy:
+      type: string
+      description: '`ELECTRICITY` vs. any fuel (`GAS`, `FUEL_OIL`, `WOOD`) selects the CEE activity factor.'
+      enum: [ELECTRICITY, GAS, FUEL_OIL, WOOD]
+
+    OccupancyStatus:
+      type: string
+      enum: [OWNER, TENANT]
+
+    ClimateZone:
+      type: string
+      enum: [H1, H2, H3]
+
+    SimulationRequest:
+      type: object
+      required:
+        - department
+        - businessType
+        - buildingType
+        - roofAreaM2
+        - heatingEnergy
+        - hotWaterIncluded
+        - occupancyStatus
+      properties:
+        department:
+          type: string
+          description: Metropolitan department code
+          pattern: '^(0[1-9]|[1-8][0-9]|9[0-5]|2A|2B)$'
+        businessType:
+          $ref: '#/components/schemas/BusinessType'
+        buildingType:
+          $ref: '#/components/schemas/BuildingType'
+        roofAreaM2:
+          type: number
+          minimum: 10
+          maximum: 20000
+        heatedAreaM2:
+          type: number
+          nullable: true
+          minimum: 10
+          maximum: 50000
+          description: When missing, the roof area is used.
+        annualConsumptionKwh:
+          type: number
+          nullable: true
+          minimum: 1000
+          maximum: 10000000
+          description: When missing (unknown), the self-consumption rate falls back to 30 %.
+        heatingEnergy:
+          $ref: '#/components/schemas/HeatingEnergy'
+        hotWaterIncluded:
+          type: boolean
+          description: Hot water is produced by the heating system
+        occupancyStatus:
+          $ref: '#/components/schemas/OccupancyStatus'
+
+    CeeResult:
+      type: object
+      description: CEE premium for building automation (BAT-TH-116). A separate work from solar.
+      required: [eligible, operationCode, kwhCumac, premiumEur]
+      properties:
+        eligible:
+          type: boolean
+          description: '`false` when the building type is `OTHER` (amounts are then 0).'
+        operationCode:
+          type: string
+          example: BAT-TH-116
+        kwhCumac:
+          type: number
+        premiumEur:
+          type: number
+          description: Rounded to the cent
+
+    SolarResult:
+      type: object
+      description: Rooftop solar installation. Its cost is never reduced by the CEE premium.
+      required:
+        - peakPowerKwc
+        - annualProductionKwh
+        - selfConsumptionRate
+        - installationCostEur
+        - selfConsumptionBonusEur
+        - annualSavingsEur
+        - paybackYears
+        - co2AvoidedKg25Years
+      properties:
+        peakPowerKwc:
+          type: number
+        annualProductionKwh:
+          type: number
+        selfConsumptionRate:
+          type: number
+          minimum: 0
+          maximum: 1
+        installationCostEur:
+          type: number
+        selfConsumptionBonusEur:
+          type: number
+          description: 0 since June 2026; kept so the rate table can turn it back on.
+        annualSavingsEur:
+          type: number
+        paybackYears:
+          type: number
+          nullable: true
+          description: '`null` when there are no savings.'
+        co2AvoidedKg25Years:
+          type: number
+
+    TertiaryDecreeResult:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          description: |
+            - `SUBJECT`: 1,000 m² or more.
+            - `BORDERLINE`: 700 to 999 m² (several buildings on the same land may add up).
+            - `NOT_SUBJECT`: under 700 m².
+          enum: [SUBJECT, BORDERLINE, NOT_SUBJECT]
+
+    RateTableRef:
+      type: object
+      description: Rate table used for the calculation (shown next to the result).
+      required: [id, code, effectiveDate]
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+
+    Simulation:
+      type: object
+      required:
+        - id
+        - createdAt
+        - input
+        - climateZone
+        - cee
+        - solar
+        - tertiaryDecree
+        - rateTable
+        - engineVersion
+      properties:
+        id:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+          nullable: true
+        claimToken:
+          type: string
+          nullable: true
+          description: Only for an anonymous simulation, in the creation response.
+        createdAt:
+          type: string
+          format: date-time
+        input:
+          $ref: '#/components/schemas/SimulationRequest'
+        climateZone:
+          $ref: '#/components/schemas/ClimateZone'
+        cee:
+          $ref: '#/components/schemas/CeeResult'
+        solar:
+          $ref: '#/components/schemas/SolarResult'
+        tertiaryDecree:
+          $ref: '#/components/schemas/TertiaryDecreeResult'
+        rateTable:
+          $ref: '#/components/schemas/RateTableRef'
+        engineVersion:
+          type: string
+
+    SimulationPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Simulation'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+
+    ClaimSimulationRequest:
+      type: object
+      required: [claimToken]
+      properties:
+        claimToken:
+          type: string
 
     Error:
       type: object

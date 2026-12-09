@@ -48,6 +48,7 @@ export function useAuth() {
 		catch (e) {
 			throw toApiError(e, 'invalid_credentials')
 		}
+		await claimPendingSimulation()
 	}
 
 	async function register(payload: RegisterRequest) {
@@ -57,6 +58,7 @@ export function useAuth() {
 		catch (e) {
 			throw toApiError(e)
 		}
+		await claimPendingSimulation()
 	}
 
 	/** Renews the access token with the refresh token. Clears the session if it fails. */

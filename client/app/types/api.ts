@@ -98,3 +98,75 @@ export interface ApiErrorBody {
 	message: string
 	errors?: { field?: string, message?: string }[]
 }
+
+/* ---------- Simulations ---------- */
+
+export type BusinessType = 'BAKERY' | 'RESTAURANT' | 'FOOD_STORE' | 'RETAIL' | 'PHARMACY' | 'GARAGE' | 'OFFICE_SERVICES' | 'HOTEL' | 'GYM' | 'OTHER'
+export type BuildingType = 'COMMERCIAL' | 'TERTIARY' | 'MIXED' | 'OTHER'
+export type HeatingEnergy = 'ELECTRICITY' | 'GAS' | 'FUEL_OIL' | 'WOOD'
+export type OccupancyStatus = 'OWNER' | 'TENANT'
+export type ClimateZone = 'H1' | 'H2' | 'H3'
+export type TertiaryDecreeStatus = 'SUBJECT' | 'BORDERLINE' | 'NOT_SUBJECT'
+
+export interface SimulationRequest {
+	/** Metropolitan department code ('01'…'95', '2A', '2B') */
+	department: string
+	businessType: BusinessType
+	buildingType: BuildingType
+	roofAreaM2: number
+	/** Defaults to the roof area on the server */
+	heatedAreaM2?: number | null
+	/** null = unknown */
+	annualConsumptionKwh?: number | null
+	heatingEnergy: HeatingEnergy
+	hotWaterIncluded: boolean
+	occupancyStatus: OccupancyStatus
+}
+
+export interface CeeResult {
+	eligible: boolean
+	operationCode: string
+	kwhCumac: number
+	premiumEur: number
+}
+
+export interface SolarResult {
+	peakPowerKwc: number
+	annualProductionKwh: number
+	selfConsumptionRate: number
+	installationCostEur: number
+	selfConsumptionBonusEur: number
+	annualSavingsEur: number
+	paybackYears: number | null
+	co2AvoidedKg25Years: number
+}
+
+export interface RateTableRef {
+	id: number
+	code: string
+	/** ISO date */
+	effectiveDate: string
+}
+
+export interface Simulation {
+	id: number
+	userId?: number | null
+	/** Only for an anonymous simulation, in the creation response */
+	claimToken?: string | null
+	createdAt: string
+	input: SimulationRequest
+	climateZone: ClimateZone
+	cee: CeeResult
+	solar: SolarResult
+	tertiaryDecree: { status: TertiaryDecreeStatus }
+	rateTable: RateTableRef
+	engineVersion: string
+}
+
+export interface SimulationPage {
+	content: Simulation[]
+	page: number
+	size: number
+	totalElements: number
+	totalPages: number
+}

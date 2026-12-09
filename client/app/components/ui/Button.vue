@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
+
 type Variant = 'primary' | 'secondary' | 'light' | 'link'
 
 const props = withDefaults(defineProps<{
 	variant?: Variant
-	to?: string
+	to?: RouteLocationRaw
 	arrow?: boolean
 	type?: 'button' | 'submit'
 }>(), { variant: 'primary', arrow: false, type: 'button' })

@@ -9,7 +9,7 @@ export interface Session {
 	user: User
 }
 
-export type ApiErrorCode = 'validation' | 'invalid_credentials' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'network' | 'unknown'
+export type ApiErrorCode = 'validation' | 'invalid_credentials' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'too_many_requests' | 'network' | 'unknown'
 
 /**
  * Normalized API error. `message` and `fieldErrors` are user-facing (French).
