@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Pictogramme" clip-path="url(#clip0_0_15)">
+<path id="Vector" d="M22 0H8C3.58172 0 0 3.58172 0 8V22C0 26.4183 3.58172 30 8 30H22C26.4183 30 30 26.4183 30 22V8C30 3.58172 26.4183 0 22 0Z" fill="#1F5D4C"/>
+<path id="Vector_2" d="M7 10C7 8 8 7 10 7H23L7 23V10Z" fill="#D98A2B"/>
+</g>
+<defs>
+<clipPath id="clip0_0_15">
+<rect width="30" height="30" fill="white"/>
+</clipPath>
+</defs>
+</svg>
