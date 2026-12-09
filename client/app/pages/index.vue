@@ -7,14 +7,14 @@ useSeoMeta({
 
 <template>
 	<div>
-		<AccueilHero />
-		<AccueilSecteurs />
-		<AccueilCommentCaMarche />
-		<AccueilObligations />
-		<AccueilSimulateur />
-		<AccueilTarifs />
-		<AccueilAvis />
-		<AccueilFaq />
-		<AccueilAppelFinal />
+		<HomeHero />
+		<HomeSectors />
+		<HomeHowItWorks />
+		<HomeRegulations />
+		<HomeSimulator />
+		<HomePricing />
+		<HomeReviews />
+		<HomeFaq />
+		<HomeFinalCta />
 	</div>
 </template>
