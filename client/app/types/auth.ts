@@ -1,35 +1,27 @@
-export type Profile = 'merchant' | 'installer'
+import type { User } from './api'
 
-export interface User {
-	id: string
-	firstName: string
-	lastName: string
-	email: string
-	profile: Profile
-}
-
+/** Client-side session, persisted in a cookie */
 export interface Session {
-	token: string
+	accessToken: string
+	refreshToken: string
+	/** Access token expiry, as a timestamp in ms */
+	expiresAt: number
 	user: User
 }
 
-export interface LoginCredentials {
-	email: string
-	password: string
-}
+export type ApiErrorCode = 'validation' | 'invalid_credentials' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'network' | 'unknown'
 
-export interface RegisterPayload extends LoginCredentials {
-	firstName: string
-	lastName: string
-	profile: Profile
-}
-
-export type AuthErrorCode = 'invalid_credentials' | 'email_taken' | 'network' | 'unknown'
-
-/** Business error returned by the API (or the mock). The message is user-facing (French). */
-export class AuthError extends Error {
-	constructor(message: string, public code: AuthErrorCode = 'unknown') {
+/**
+ * Normalized API error. `message` and `fieldErrors` are user-facing (French).
+ */
+export class ApiError extends Error {
+	constructor(
+		message: string,
+		public code: ApiErrorCode = 'unknown',
+		public status?: number,
+		public fieldErrors: Record<string, string> = {},
+	) {
 		super(message)
-		this.name = 'AuthError'
+		this.name = 'ApiError'
 	}
 }

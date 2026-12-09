@@ -12,7 +12,7 @@ const columns = [
 	{
 		title: 'Professionnels',
 		links: [
-			{ label: 'Devenir partenaire', to: '/register?profile=installer' },
+			{ label: 'Devenir partenaire', to: '/register?role=RENOVATION_PRO' },
 			{ label: 'Espace installateur', to: '/login' },
 		],
 	},

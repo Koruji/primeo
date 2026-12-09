@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AuthError, type Profile } from '~/types/auth'
+import type { RegistrableRole } from '~/types/api'
 
 definePageMeta({ layout: 'auth', middleware: 'guest' })
 useHead({ title: 'Créer un compte' })
@@ -8,33 +8,45 @@ const { register } = useAuth()
 const route = useRoute()
 
 const MIN_PASSWORD_LENGTH = 8
-const profiles: { value: Profile, label: string, description: string }[] = [
-	{ value: 'merchant', label: 'Commerçant', description: 'J’estime mes aides' },
-	{ value: 'installer', label: 'Installateur RGE', description: 'Je reçois des projets' },
+const roles: { value: RegistrableRole, label: string, description: string }[] = [
+	{ value: 'MERCHANT', label: 'Commerçant', description: 'J’estime mes aides' },
+	{ value: 'RENOVATION_PRO', label: 'Installateur RGE', description: 'Je reçois des projets' },
 ]
 
 const form = reactive({
-	profile: (route.query.profile === 'installer' ? 'installer' : 'merchant') as Profile,
+	role: (route.query.role === 'RENOVATION_PRO' ? 'RENOVATION_PRO' : 'MERCHANT') as RegistrableRole,
 	firstName: '',
 	lastName: '',
 	email: '',
+	phone: '',
 	password: '',
-	acceptTerms: false,
+	gdprAccepted: false,
 })
 const error = ref('')
-const emailTakenError = ref('')
+const apiFieldErrors = ref<Record<string, string>>({})
 const loading = ref(false)
 const submitted = ref(false)
 
-const fieldErrors = computed(() => ({
-	firstName: submitted.value && !form.firstName.trim() ? 'Indiquez votre prénom.' : '',
-	lastName: submitted.value && !form.lastName.trim() ? 'Indiquez votre nom.' : '',
-	email: emailTakenError.value || (submitted.value && !/^\S+@\S+\.\S+$/.test(form.email) ? 'Indiquez une adresse e-mail valide.' : ''),
-	password: submitted.value && form.password.length < MIN_PASSWORD_LENGTH ? `Au moins ${MIN_PASSWORD_LENGTH} caractères.` : '',
-	acceptTerms: submitted.value && !form.acceptTerms ? 'Vous devez accepter les CGU pour continuer.' : '',
-}))
+/** Client-side checks first, then errors returned by the API (400 / 409) */
+const fieldErrors = computed(() => {
+	const local = submitted.value
+		? {
+				firstName: !form.firstName.trim() ? 'Indiquez votre prénom.' : '',
+				lastName: !form.lastName.trim() ? 'Indiquez votre nom.' : '',
+				email: !/^\S+@\S+\.\S+$/.test(form.email.trim()) ? 'Indiquez une adresse e-mail valide.' : '',
+				password: form.password.length < MIN_PASSWORD_LENGTH ? `Au moins ${MIN_PASSWORD_LENGTH} caractères.` : '',
+				gdprAccepted: !form.gdprAccepted ? 'Vous devez accepter les CGU pour continuer.' : '',
+			}
+		: {}
+	return { ...apiFieldErrors.value, ...Object.fromEntries(Object.entries(local).filter(([, v]) => v)) } as Record<string, string>
+})
 
-watch(() => form.email, () => { emailTakenError.value = '' })
+// An API error on a field disappears as soon as the field is edited
+watch(() => ({ ...form }), (now, before) => {
+	for (const key of Object.keys(now) as (keyof typeof form)[]) {
+		if (now[key] !== before[key]) delete apiFieldErrors.value[key]
+	}
+})
 
 async function submit() {
 	submitted.value = true
@@ -43,13 +55,22 @@ async function submit() {
 
 	loading.value = true
 	try {
-		const { acceptTerms, ...payload } = form
-		await register({ ...payload, firstName: payload.firstName.trim(), lastName: payload.lastName.trim() })
+		await register({
+			role: form.role,
+			firstName: form.firstName.trim(),
+			lastName: form.lastName.trim(),
+			email: form.email.trim(),
+			password: form.password,
+			gdprAccepted: form.gdprAccepted,
+			...(form.phone.trim() && { phone: form.phone.trim() }),
+		})
 		await navigateTo(safeRedirect(route.query.redirect))
 	}
 	catch (e) {
-		if (e instanceof AuthError && e.code === 'email_taken') emailTakenError.value = e.message
-		else error.value = e instanceof AuthError ? e.message : UNKNOWN_AUTH_ERROR
+		const apiError = toApiError(e)
+		if (apiError.code === 'conflict') apiFieldErrors.value = { email: apiError.message }
+		else if (Object.keys(apiError.fieldErrors).length) apiFieldErrors.value = apiError.fieldErrors
+		else error.value = apiError.message
 	}
 	finally {
 		loading.value = false
@@ -70,15 +91,15 @@ async function submit() {
 			<legend class="body-sm-strong mb-2">Vous êtes</legend>
 			<div class="grid grid-cols-2 gap-2">
 				<label
-					v-for="profile in profiles" :key="profile.value"
+					v-for="role in roles" :key="role.value"
 					class="flex cursor-pointer flex-col items-center gap-0.5 rounded-field px-3 py-3 text-center transition has-focus-visible:ring-2 has-focus-visible:ring-primary/30"
-					:class="form.profile === profile.value
+					:class="form.role === role.value
 						? 'border-[1.5px] border-primary bg-green-pale text-primary'
 						: 'border border-base-300 bg-base-100 hover:border-base-content/30'"
 				>
-					<input v-model="form.profile" type="radio" name="profile" :value="profile.value" class="sr-only" />
-					<span class="body-strong">{{ profile.label }}</span>
-					<span class="body-sm" :class="form.profile === profile.value ? 'text-primary/80' : 'text-ink-soft'">{{ profile.description }}</span>
+					<input v-model="form.role" type="radio" name="role" :value="role.value" class="sr-only" />
+					<span class="body-strong">{{ role.label }}</span>
+					<span class="body-sm" :class="form.role === role.value ? 'text-primary/80' : 'text-ink-soft'">{{ role.description }}</span>
 				</label>
 			</div>
 		</fieldset>
@@ -92,19 +113,23 @@ async function submit() {
 			placeholder="vous@commerce.fr" required :error="fieldErrors.email"
 		/>
 		<UiFormField
+			v-model="form.phone" label="Téléphone (facultatif)" type="tel" autocomplete="tel"
+			placeholder="06 12 34 56 78" :error="fieldErrors.phone"
+		/>
+		<UiFormField
 			v-model="form.password" label="Mot de passe" type="password" autocomplete="new-password"
 			required :minlength="MIN_PASSWORD_LENGTH" :error="fieldErrors.password" :hint="`${MIN_PASSWORD_LENGTH} caractères minimum.`"
 		/>
 
 		<div class="flex flex-col gap-1.5">
 			<label class="flex cursor-pointer items-start gap-2.5">
-				<input v-model="form.acceptTerms" type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-0.5 rounded-[5px]" :class="fieldErrors.acceptTerms && 'checkbox-error'" />
+				<input v-model="form.gdprAccepted" type="checkbox" class="checkbox checkbox-primary checkbox-sm mt-0.5 rounded-[5px]" :class="fieldErrors.gdprAccepted && 'checkbox-error'" />
 				<span class="body-sm text-ink-soft">
 					J’accepte les <NuxtLink to="/legal#terms" target="_blank" class="text-primary underline underline-offset-2">conditions générales d’utilisation</NuxtLink>
 					et la <NuxtLink to="/legal#privacy" target="_blank" class="text-primary underline underline-offset-2">politique de confidentialité</NuxtLink>.
 				</span>
 			</label>
-			<p v-if="fieldErrors.acceptTerms" class="body-sm text-error">{{ fieldErrors.acceptTerms }}</p>
+			<p v-if="fieldErrors.gdprAccepted" class="body-sm text-error">{{ fieldErrors.gdprAccepted }}</p>
 		</div>
 
 		<button type="submit" class="btn btn-primary button w-full" :disabled="loading">

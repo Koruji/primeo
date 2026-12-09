@@ -1,26 +1,28 @@
 <script setup lang="ts">
-import { AuthError } from '~/types/auth'
-
 definePageMeta({ layout: 'auth', middleware: 'guest' })
 useHead({ title: 'Connexion' })
 
 const { login } = useAuth()
 const route = useRoute()
-const { authMock } = useRuntimeConfig().public
+const isMockApi = useRuntimeConfig().public.apiBase.includes(':4010')
 
 const form = reactive({ email: '', password: '' })
 const error = ref('')
+const fieldErrors = ref<Record<string, string>>({})
 const loading = ref(false)
 
 async function submit() {
 	error.value = ''
+	fieldErrors.value = {}
 	loading.value = true
 	try {
-		await login(form)
+		await login({ email: form.email.trim(), password: form.password })
 		await navigateTo(safeRedirect(route.query.redirect))
 	}
 	catch (e) {
-		error.value = e instanceof AuthError ? e.message : UNKNOWN_AUTH_ERROR
+		const apiError = toApiError(e)
+		fieldErrors.value = apiError.fieldErrors
+		if (!Object.keys(apiError.fieldErrors).length) error.value = apiError.message
 	}
 	finally {
 		loading.value = false
@@ -38,9 +40,9 @@ async function submit() {
 
 			<UiErrorAlert v-if="error" :message="error" />
 
-			<UiFormField v-model="form.email" label="E-mail" type="email" autocomplete="email" placeholder="vous@commerce.fr" required />
+			<UiFormField v-model="form.email" label="E-mail" type="email" autocomplete="email" placeholder="vous@commerce.fr" required :error="fieldErrors.email" />
 			<div class="flex flex-col gap-2">
-				<UiFormField v-model="form.password" label="Mot de passe" type="password" autocomplete="current-password" required />
+				<UiFormField v-model="form.password" label="Mot de passe" type="password" autocomplete="current-password" required :error="fieldErrors.password" />
 				<NuxtLink to="/contact" class="body-sm self-end text-primary hover:underline">Mot de passe oublié ?</NuxtLink>
 			</div>
 
@@ -55,8 +57,8 @@ async function submit() {
 			</p>
 		</form>
 
-		<p v-if="authMock" class="rounded-xl bg-amber-pale px-4 py-3 body-sm">
-			<strong class="font-semibold">Mode démo</strong> (back non branché) : <code>{{ DEMO_ACCOUNT.email }}</code> / <code>{{ DEMO_ACCOUNT.password }}</code>, ou créez un compte.
+		<p v-if="isMockApi" class="rounded-xl bg-amber-pale px-4 py-3 body-sm">
+			<strong class="font-semibold">API mockée (Prism)</strong> : tout e-mail valide avec un mot de passe de 8 caractères ou plus vous connecte en tant que Marie Dupont.
 		</p>
 	</div>
 </template>
