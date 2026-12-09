@@ -153,3 +153,43 @@
 .pastille-point {
     @apply size-[7px] text-accent;
 }
+/* Styles de texte Figma complémentaires */
+@utility titre-2 {
+    @apply font-titre text-[32px] leading-[1.12] font-semibold tracking-[-0.015em] lg:text-[44px];
+    font-variation-settings: "SOFT" 0, "WONK" 1;
+}
+@utility prix {
+    @apply font-titre text-[44px] leading-none font-semibold tracking-[-0.02em];
+    font-variation-settings: "SOFT" 0, "WONK" 1;
+}
+@utility chiffre-cle {
+    @apply font-titre text-[40px] leading-none font-semibold tracking-[-0.02em];
+    font-variation-settings: "SOFT" 0, "WONK" 1;
+}
+@utility citation {
+    @apply font-titre text-[19px] leading-[1.45] font-normal;
+    font-variation-settings: "SOFT" 0, "WONK" 1;
+}
+@utility logo-texte {
+    @apply font-titre text-[21px] leading-[1.28] font-semibold tracking-[-0.005em];
+    font-variation-settings: "SOFT" 0, "WONK" 1;
+}
+@utility texte      { @apply text-base leading-[1.55]; }
+@utility texte-fort { @apply text-base leading-normal font-semibold; }
+@utility petit-fort { @apply text-sm leading-normal font-medium; }
+
+@layer base {
+    html { scroll-behavior: smooth; }
+    body { @apply bg-base-200 font-texte text-base-content antialiased; }
+    section[id] { scroll-margin-top: 82px; }
+}
+
+@layer components {
+    .section { @apply py-16 lg:py-28; }
+    .carte {
+        @apply rounded-box border border-base-300 bg-base-100;
+    }
+    .puce-secteur {
+        @apply rounded-full border border-base-300 bg-base-200 px-3.5 py-[7px] text-sm leading-normal font-medium;
+    }
+}
