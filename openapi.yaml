@@ -50,14 +50,7 @@ paths:
         '400':
           $ref: '#/components/responses/ValidationError'
         '409':
-          description: An account already exists with this email
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              examples:
-                conflict:
-                  $ref: '#/components/examples/ErrorConflict'
+          $ref: '#/components/responses/Conflict'
 
   /auth/login:
     post:
@@ -87,14 +80,7 @@ paths:
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
-          description: Incorrect email or password
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              examples:
-                badCredentials:
-                  $ref: '#/components/examples/ErrorBadCredentials'
+          $ref: '#/components/responses/BadCredentials'
 
   /auth/refresh:
     post:
@@ -122,14 +108,7 @@ paths:
                 success:
                   $ref: '#/components/examples/AuthResponseExample'
         '401':
-          description: Invalid or expired refresh token
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              examples:
-                invalidToken:
-                  $ref: '#/components/examples/ErrorInvalidRefreshToken'
+          $ref: '#/components/responses/InvalidRefreshToken'
 
   /auth/logout:
     post:
@@ -240,14 +219,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              examples:
-                notFound:
-                  $ref: '#/components/examples/ErrorNotFound'
+          $ref: '#/components/responses/NotFound'
 
 components:
   securitySchemes:
@@ -443,6 +415,42 @@ components:
           examples:
             default:
               $ref: '#/components/examples/ErrorForbidden'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            default:
+              $ref: '#/components/examples/ErrorNotFound'
+    Conflict:
+      description: An account already exists with this email
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            default:
+              $ref: '#/components/examples/ErrorConflict'
+    BadCredentials:
+      description: Incorrect email or password
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            default:
+              $ref: '#/components/examples/ErrorBadCredentials'
+    InvalidRefreshToken:
+      description: Invalid or expired refresh token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            default:
+              $ref: '#/components/examples/ErrorInvalidRefreshToken'
 
   schemas:
     Role:
